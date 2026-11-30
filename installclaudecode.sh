@@ -265,7 +265,6 @@ fi
 # claude-plugins-official marketplace 는 기본 포함
 USER_MARKETPLACES=(
     "nextlevelbuilder/ui-ux-pro-max-skill"
-    "DietrichGebert/ponytail"
     "cathrynlavery/diagram-design"
     "patch-gg/pixelfx"
     "cth9191/animate"
@@ -288,7 +287,6 @@ USER_PLUGINS=(
     "slack@claude-plugins-official"
     "superpowers@claude-plugins-official"
     "ui-ux-pro-max@ui-ux-pro-max-skill"
-    "ponytail@ponytail"
     "diagram-design@diagram-design"
     "pixelfx@pixelfx"
     "animate@animate"
