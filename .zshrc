@@ -178,3 +178,6 @@ test -e "${HOME}/.iterm2_shell_integration.zsh" && source "${HOME}/.iterm2_shell
 # ego lite 프로세스가 뜰떄 .zshrc 파일에 아래 경로가 없으면 추가한다.
 export PATH="$HOME/.local/bin:$PATH"
 
+
+# Added by Kiri: its docker and kiri commands (kiri setup --uninstall removes this)
+case ":$PATH:" in *":$HOME/.kiri/bin:"*) ;; *) export PATH="$PATH:$HOME/.kiri/bin" ;; esac

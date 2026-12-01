@@ -5,4 +5,5 @@ uv tool install git-filter-repo
 uv tool install graphifyy
 uv tool install harlequin
 uv tool install huggingface-hub
+uv tool install litellm
 uv tool install mlx-lm
