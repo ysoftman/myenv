@@ -69,6 +69,15 @@
 - 회사·제품 웹사이트나 랜딩 페이지처럼 `design-taste-frontend` 대상인 작업은
   제외한다.
 
+## 셸 명령 주석 위치
+
+bash/셸 명령에 주석을 달 때는 되도록 명령 뒤(`cmd  # 설명`)가 아니라 명령 윗줄에 쓴다. README·문서의 코드 블록, 셸 스크립트, 사용자에게 보여 주는 명령 예시에 모두 적용한다.
+
+```bash
+# 수동 실행용 토큰
+bunx wrangler secret put ADMIN_TOKEN
+```
+
 ## 파일 검색 도구
 
 `grep` 대신 `rg` (ripgrep), `find` 대신 `fd`를 사용한다.
