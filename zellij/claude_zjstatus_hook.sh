@@ -44,4 +44,6 @@ case $ev in
         ;;
     *) exit 0 ;;
 esac
-echo "$proj $s" >"$dir/.$sid" && mv -f "$dir/.$sid" "$dir/$sid"
+# 병렬 도구 호출로 같은 세션의 hook 이 동시에 돌 수 있으므로 임시 파일 이름을 프로세스마다 다르게 한다.
+tmp=$dir/.$sid.$$
+echo "$proj $s" >"$tmp" && mv -f "$tmp" "$dir/$sid"
