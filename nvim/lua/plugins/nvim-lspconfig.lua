@@ -1,3 +1,20 @@
+-- inlay_hint, 버퍼 열때 기본은 힌트 보이지 않기, lsp 구동후에 동작해야해서 on_attach() 내에서 설정
+local function disable_inlay_hint(client, bufnr)
+  -- LSP가 붙은 상태에서만 동작하도록 체크
+  if vim.lsp.inlay_hint ~= nil then
+    -- <leader> > u > h 로 힌트 토글
+    vim.lsp.inlay_hint.enable(false, { bufnr = bufnr })
+    local filename = vim.api.nvim_buf_get_name(bufnr)
+    -- 파일 이름만 추출 (경로에서 파일명만)
+    local basename = vim.fn.fnamemodify(filename, ":t")
+    vim.notify(
+      "[" .. client.name .. "] 현재 파일(" .. basename .. ")에 대해 inlay hint 비활성화합니다.",
+      vim.log.levels.INFO
+    )
+    -- 확인시 :lua print(vim.lsp.inlay_hint.is_enabled())
+  end
+end
+
 return {
   -- https://github.com/neovim/nvim-lspconfig/blob/master/doc/configs.md
   -- nvim-lspconfig는 LSP 서버를 설정만 해주고, 설치는 해주지 않는다(ensure_installed 기능이 없음)
@@ -252,10 +269,23 @@ return {
       ts_ls = {
         enabled = false,
       },
-      -- vtsls(Visualstudio TypeScript Language Server)
-      vtsls = {
-        -- explicitly add default filetypes, so that we can extend
-        -- them in related extras
+      -- ts/js 는 tsc(TypeScript 7 네이티브 LSP, 이전 이름 tsgo), vue 는 vtsls 로 나눠 쓴다.
+      -- vtsls, ts_ls, tsc 중 tsc 를 선택한 이유는 성능이다. vtsls/ts_ls 는 JS 로 된 tsserver 를 감싸서 쓰는데
+      -- tsc 는 Go 로 새로 작성된 네이티브 컴파일러가 LSP 를 직접 제공해 프로젝트 로딩·타입 체크가 가장 빠르다.
+      -- vue language tools(v3.4.x)는 .vue 의 TS 기능을 tsserver 플러그인(@vue/typescript-plugin)으로 처리하는데
+      -- TS 7.0 tsc 에는 플러그인 기능이 없어 아직 .vue 를 지원하지 않는다(TS 7.1 기반 v4 에서 지원 예정).
+      -- https://github.com/vuejs/language-tools/issues/5381
+      -- vim.g.lazyvim_ts_lsp = "tsc" 로 바꾸면 lang.vue extra 가 vtsls.filetypes(nil) 에 vue 를 넣다 에러가 나서
+      -- LazyVim 기본값(vtsls)은 두고 여기서 tsc 를 켜고 vtsls 는 vue 전용으로 줄인다.
+      -- tsgo 와 tsc 는 같은 서버다. 프리뷰(@typescript/native-preview) 시절 이름이 tsgo 였고
+      -- TS 7 정식 출시 후 typescript 패키지의 tsc 가 됐다. lspconfig/mason 의 tsgo 는 deprecated 로 남아 있어
+      -- mason 에 tsgo 가 설치돼 있으면 automatic_enable 로 같은 서버가 하나 더 뜨므로 끄고 tsc 만 쓴다.
+      tsgo = { enabled = false },
+      tsc = {
+        enabled = true,
+        -- installbun.sh 가 bun install -g typescript(7.x)로 설치한 PATH 의 tsc 를 쓴다(프로젝트 node_modules 의 7.x 우선).
+        -- mason 으로 관리하면 typescript 가 중복 설치되고 설치가 끝나기 전까지 서버가 enable 되지 않는다.
+        mason = false,
         filetypes = {
           "javascript",
           "javascriptreact",
@@ -264,6 +294,40 @@ return {
           "typescriptreact",
           "typescript.tsx",
         },
+        settings = {
+          ["js/ts"] = {
+            inlayHints = {
+              enumMemberValues = { enabled = true },
+              functionLikeReturnTypes = { enabled = true },
+              parameterNames = { enabled = "literals" },
+              parameterTypes = { enabled = true },
+              propertyDeclarationTypes = { enabled = true },
+              variableTypes = { enabled = false },
+            },
+          },
+        },
+        keys = {
+          {
+            "<leader>co",
+            LazyVim.lsp.action["source.organizeImports"],
+            desc = "Organize Imports",
+          },
+          {
+            "<leader>cu",
+            LazyVim.lsp.action["source.removeUnusedImports"],
+            desc = "Remove unused imports",
+          },
+          {
+            "<leader>cD",
+            LazyVim.lsp.action["source.fixAll"],
+            desc = "Fix all diagnostics",
+          },
+        },
+        on_attach = disable_inlay_hint,
+      },
+      -- vtsls(Visualstudio TypeScript Language Server): vue 전용, vue_ls 가 .vue 의 TS 요청을 vtsls 로 넘긴다.
+      vtsls = {
+        filetypes = { "vue" },
         settings = {
           complete_function_calls = true,
           vtsls = {
@@ -337,22 +401,7 @@ return {
             desc = "Fix all diagnostics",
           },
         },
-        on_attach = function(client, bufnr)
-          -- inlay_hint, 버퍼 열때 기본은 힌트 보이지 않기, lsp 구동후에 동작해야해서 on_attach() 내에서 설정
-          -- LSP가 붙은 상태에서만 동작하도록 체크
-          if vim.lsp.inlay_hint ~= nil then
-            -- <leader> > u > h 로 힌트 토글
-            vim.lsp.inlay_hint.enable(false, { bufnr = bufnr })
-            local filename = vim.api.nvim_buf_get_name(bufnr)
-            -- 파일 이름만 추출 (경로에서 파일명만)
-            local basename = vim.fn.fnamemodify(filename, ":t")
-            vim.notify(
-              "[vtsls] 현재 파일(" .. basename .. ")에 대해 inlay hint 비활성화합니다.",
-              vim.log.levels.INFO
-            )
-            -- 확인시 :lua print(vim.lsp.inlay_hint.is_enabled())
-          end
-        end,
+        on_attach = disable_inlay_hint,
       },
     },
     -- you can do any additional lsp server setup here
