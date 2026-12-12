@@ -28,8 +28,9 @@ return {
         },
       },
 
-      -- pyright(디폴트 활성화), ruff_lsp 가 완벽하게 동작하지 않아서 pyright 계속 사용
-      pyright = { enabled = true },
+      -- pyright 대체제 ty 를 사용한다.
+      pyright = { enabled = false },
+      ty = { enabled = true },
       -- https://github.com/neovim/nvim-lspconfig/blob/master/doc/configs.md#ruff_lsp
       ruff_lsp = {
         init_options = {
