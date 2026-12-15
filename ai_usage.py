@@ -174,7 +174,7 @@ def opencode_plan():
     auth = read_json(DATA_HOME / "opencode/auth.json")
     model = cfg.get("model") or ""
     prov_id, model_id = model.split("/", 1) if "/" in model else ("", model)
-    base_url = (((cfg.get("provider") or {}).get(prov_id) or {}).get("options") or {}).get("baseURL")
+    base_url = (((cfg.get("providers") or {}).get(prov_id) or {}).get("settings") or {}).get("baseURL")
     if prov_id and is_local_provider(prov_id, base_url):
         return "free", "local"
 

@@ -17,11 +17,11 @@ ensure_atlassian_mcp() {
 
     if ! command -v jq >/dev/null 2>&1; then
         echo "jq가 없어 Atlassian MCP 설정 자동 추가를 스킵합니다."
-        echo "  ${OPENCODE_CONFIG}의 mcp.atlassian에 ${ATLASSIAN_MCP_URL}을 추가하세요."
+        echo "  ${OPENCODE_CONFIG}의 mcp.servers.atlassian에 ${ATLASSIAN_MCP_URL}을 추가하세요."
         return
     fi
 
-    if jq -e --arg url "${ATLASSIAN_MCP_URL}" '.mcp.atlassian.type == "remote" and .mcp.atlassian.url == $url' "${OPENCODE_CONFIG}" >/dev/null 2>&1; then
+    if jq -e --arg url "${ATLASSIAN_MCP_URL}" '.mcp.servers.atlassian.type == "remote" and .mcp.servers.atlassian.url == $url' "${OPENCODE_CONFIG}" >/dev/null 2>&1; then
         echo "Atlassian MCP 서버가 이미 설정되어 있습니다. 스킵합니다."
         return
     fi
@@ -29,7 +29,7 @@ ensure_atlassian_mcp() {
     echo "Atlassian MCP 서버 설정을 추가합니다..."
     local tmp_file
     tmp_file="$(mktemp)"
-    if jq --arg url "${ATLASSIAN_MCP_URL}" '.mcp = (.mcp // {}) | .mcp.atlassian = {"type": "remote", "url": $url, "enabled": true}' "${OPENCODE_CONFIG}" >"${tmp_file}"; then
+    if jq --arg url "${ATLASSIAN_MCP_URL}" '.mcp.servers.atlassian = {"type": "remote", "url": $url, "disabled": false}' "${OPENCODE_CONFIG}" >"${tmp_file}"; then
         cat "${tmp_file}" >"${OPENCODE_CONFIG}"
         rm -f "${tmp_file}"
         echo "완료. OpenCode 실행 후 MCP OAuth 안내가 나오면 로그인하세요."
