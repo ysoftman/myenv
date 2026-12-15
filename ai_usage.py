@@ -36,7 +36,7 @@ DATA_HOME = Path(os.environ.get("XDG_DATA_HOME") or HOME / ".local/share")
 NOW = time.time()
 COLOR = os.environ.get("CLICOLOR_FORCE", "0") != "0" or (sys.stdout.isatty() and not os.environ.get("NO_COLOR"))
 TOOL_COLOR = {"codex": "38;5;80", "claude": "38;5;209", "agy": "38;5;75", "opencode": "38;5;105", "crush": "38;5;211"}
-CLAUDE_LINE = re.compile(r"^Current (?P<name>.+): (?P<used>[\d.]+)% used(?: · resets (?P<at>.+) \()?", re.M)
+CLAUDE_LINE = re.compile(r"^Current (?P<name>.+): (?P<used>[\d.]+)% used(?:.* · resets (?P<at>.+) \()?", re.M)
 # "Oct 13 at 2pm", "Jan 2, 2027 at 2:30pm"(올해와 다를 때만 연도), "Oct 13, 2pm"(node 로 실행될 때)
 CLAUDE_AT = re.compile(r"^(?P<md>[A-Z][a-z]+ \d+)(?:, (?P<y>\d{4}))?(?:,| at) (?P<h>\d+)(?::(?P<m>\d+))?(?P<p>[ap]m)$")
 
@@ -116,7 +116,8 @@ def claude_reset(at):
     return datetime.strptime(t, "%Y %b %d %I:%M%p").timestamp()
 
 
-# "Current week (all models): 76% used · resets Oct 13 at 2pm (Asia/Seoul)", resets_at 이 없으면 " · resets ..." 가 빠진다.
+# "Current week (all models): 76% used · day 1 of 7 · resets Oct 13 at 2pm (Asia/Seoul)"
+# 경과 표시(" · day 1 of 7", " · 2h 29m of 5h")는 없을 수 있고, resets_at 이 없으면 " · resets ..." 가 빠진다.
 def claude_rows(text):
     return [
         {
