@@ -16,8 +16,10 @@ AI 코딩 도구 사용량 조회
 - opencode / crush: 로컬 SQLite 를 읽기 전용으로 집계한다. MSGS 는 assistant 메시지 수다.
   crush 세션의 prompt/completion_tokens 는 누적값이 아니라 마지막 턴 값이라 토큰은 표시하지 않는다.
   crush 비용은 세션 누적값을 updated_at 기준으로 거른다(서브에이전트 비용은 부모 세션에 합산돼 있다).
-- plan: 로컬에 있는 인증/설정에서 유료/무료 힌트를 보여준다. codex JWT(plan type), claude oauthAccount(rate limit tier),
-  opencode 설정 모델(-free 접미사)/auth key 존재 여부를 본다. agy/crush 는 로컬 플랜 정보가 없어 unknown(-) 으로 표시한다.
+- plan: 로컬에 있는 인증/설정/모델 가격 캐시에서 유료/무료 힌트를 보여준다. codex JWT(plan type)/API key,
+  claude oauthAccount(organizationType·rate limit tier)/API key, opencode 설정 모델 가격·auth,
+  crush 설정 모델·provider 가격/인증 정보를 본다. agy 는 로컬 플랜 정보가 없어 unknown(-) 으로 표시한다.
+- model: 설정 파일 또는 최근 세션 로그에서 현재/최근 사용 모델을 보여준다.
 """
 
 import argparse
@@ -35,7 +37,9 @@ from datetime import datetime
 from pathlib import Path
 
 HOME = Path.home()
+CONFIG_HOME = Path(os.environ.get("XDG_CONFIG_HOME") or HOME / ".config")
 DATA_HOME = Path(os.environ.get("XDG_DATA_HOME") or HOME / ".local/share")
+CACHE_HOME = Path(os.environ.get("XDG_CACHE_HOME") or HOME / ".cache")
 NOW = time.time()
 COLOR = os.environ.get("CLICOLOR_FORCE", "0") != "0" or (sys.stdout.isatty() and not os.environ.get("NO_COLOR"))
 TOOL_COLOR = {"codex": "38;5;80", "claude": "38;5;209", "agy": "38;5;75", "opencode": "38;5;105", "crush": "38;5;211"}
@@ -95,49 +99,128 @@ def read_json(path):
         return {}
 
 
+def tail_lines(path, max_bytes=65536):
+    try:
+        with Path(path).open("rb") as fp:
+            fp.seek(0, os.SEEK_END)
+            fp.seek(max(0, fp.tell() - max_bytes))
+            return fp.read().decode("utf-8", errors="ignore").splitlines()
+    except OSError:
+        return []
+
+
+def is_local_provider(prov_id, base_url=None):
+    url = (base_url or "").lower()
+    return prov_id in ("ollama", "mlx-local", "lmstudio") or "localhost" in url or "127.0.0.1" in url
+
+
+def openai_oauth_plan(token):
+    auth = jwt_payload(token).get("https://api.openai.com/auth") or {}
+    return auth.get("chatgpt_plan_type")
+
+
 def codex_plan():
     d = read_json(HOME / ".codex/auth.json")
     tok = (d.get("tokens") or {}).get("id_token") or (d.get("tokens") or {}).get("access_token")
-    auth = jwt_payload(tok).get("https://api.openai.com/auth") or {}
-    plan = auth.get("chatgpt_plan_type")
-    if not plan:
-        return "unknown", "-"
-    if plan == "free":
-        return "free", "free"
-    return "paid", plan.replace("_", " ")
+    plan = openai_oauth_plan(tok)
+    if plan:
+        if plan in ("free", "guest"):
+            return "free", plan
+        return "paid", plan.replace("_", " ")
+    if d.get("auth_mode") == "apikey" or d.get("OPENAI_API_KEY") or os.environ.get("OPENAI_API_KEY"):
+        return "paid", "api key"
+    return "unknown", "-"
 
 
 def claude_plan():
     d = read_json(HOME / ".claude.json")
     oa = d.get("oauthAccount") or {}
+    if not oa:
+        return ("paid", "api key") if os.environ.get("ANTHROPIC_API_KEY") else ("unknown", "-")
+    org = oa.get("organizationType") or ""
     tier = oa.get("userRateLimitTier") or ""
-    if not tier:
-        return "unknown", "-"
-    low = tier.lower()
-    if "free" in low:
+    if org in ("claude_team", "claude_enterprise"):
+        org_label = org.removeprefix("claude_").replace("_", " ")
+        # team/enterprise 계정도 userRateLimitTier 에 max_5x 등 배수가 붙을 수 있다.
+        if "max_" in tier:
+            return "paid", f"{org_label} max {tier.split('max_', 1)[1].replace('_', ' ')}"
+        return "paid", org_label
+    if "free" in tier.lower():
         return "free", "free"
-    label = tier.removeprefix("default_").removeprefix("claude_").replace("_", " ")
-    return "paid", label
-
-
-def agy_plan():
-    # agy 는 로컬 설정에서 플랜 정보를 노출하지 않는다.
+    if tier:
+        label = tier.removeprefix("default_").removeprefix("claude_").replace("_", " ")
+        return "paid", label
+    if oa.get("billingType"):
+        return "paid", "paid"
     return "unknown", "-"
 
 
+def agy_plan():
+    # agy 는 로컬 설정/CLI 출력에서 플랜·티어 정보를 노출하지 않는다.
+    return "unknown", "-"
+
+
+def oauth_plan(p_auth):
+    plan = openai_oauth_plan((p_auth or {}).get("access"))
+    if plan in ("free", "guest"):
+        return "free", f"oauth {plan}"
+    if plan:
+        return "paid", f"oauth {plan.replace('_', ' ')}"
+    return "paid", "oauth"
+
+
 def opencode_plan():
-    # 로컬 DB/auth 에는 플랜 정보가 없다. 설정된 provider/model 기준으로만 힌트를 준다.
-    cfg = read_json(HOME / ".config/opencode/opencode.json")
+    cfg = read_json(CONFIG_HOME / "opencode/opencode.json")
+    auth = read_json(DATA_HOME / "opencode/auth.json")
     model = cfg.get("model") or ""
-    has_key = bool((read_json(DATA_HOME / "opencode/auth.json").get("opencode") or {}).get("key"))
-    if "-free" in model:
+    prov_id, model_id = model.split("/", 1) if "/" in model else ("", model)
+    base_url = (((cfg.get("provider") or {}).get(prov_id) or {}).get("options") or {}).get("baseURL")
+    if prov_id and is_local_provider(prov_id, base_url):
+        return "free", "local"
+
+    models_cache = read_json(CACHE_HOME / "opencode/models.json")
+    cost = (((models_cache.get(prov_id) or {}).get("models") or {}).get(model_id) or {}).get("cost")
+    if isinstance(cost, dict) and cost.get("input", 0) == 0 and cost.get("output", 0) == 0:
         return "free", "free model"
-    if has_key:
+    if not isinstance(cost, dict) and ("-free" in model or ":free" in model):
+        return "free", "free model"
+
+    p_auth = auth.get(prov_id) or {}
+    if p_auth.get("type") == "oauth":
+        return oauth_plan(p_auth)
+    if isinstance(cost, dict) or (prov_id and prov_id != "opencode" and p_auth.get("key")):
+        return "paid", "api key"
+    if any(isinstance(v, dict) and (v.get("key") or v.get("type") == "oauth") for v in auth.values()):
         return "unknown", "api key"
     return "unknown", "-"
 
 
 def crush_plan():
+    crush_dir = Path(os.environ.get("CRUSH_GLOBAL_DATA") or DATA_HOME / "crush")
+    cfg = read_json(crush_dir / "crush.json")
+    large = (cfg.get("models") or {}).get("large") or {}
+    prov_id = large.get("provider") or ""
+    model_id = large.get("model") or ""
+    provs = cfg.get("providers") or {}
+    prov_cfg = provs.get(prov_id) or {}
+    if prov_id and is_local_provider(prov_id, prov_cfg.get("base_url") or prov_cfg.get("api_endpoint")):
+        return "free", "local"
+
+    prov_meta = read_json(crush_dir / f"{prov_id}.json") if prov_id else {}
+    if not prov_meta and prov_id:
+        all_provs = read_json(crush_dir / "providers.json")
+        if isinstance(all_provs, list):
+            prov_meta = next((p for p in all_provs if p.get("id") == prov_id), {})
+    model_meta = next((m for m in (prov_meta.get("models") or []) if m.get("id") == model_id), None)
+    if model_meta:
+        if model_meta.get("cost_per_1m_in", 0) == 0 and model_meta.get("cost_per_1m_out", 0) == 0:
+            return "free", "free model"
+        return "paid", "hyper" if prov_id == "hyper" else "api key"
+
+    if "hyper" in provs:
+        return "paid", "hyper"
+    if any(isinstance(v, dict) and (v.get("api_key") or v.get("oauth")) for v in provs.values()):
+        return "paid", "api key"
     return "unknown", "-"
 
 
@@ -149,6 +232,88 @@ def plan_for(tool):
         "opencode": opencode_plan,
         "crush": crush_plan,
     }.get(tool, lambda: ("unknown", "-"))()
+
+
+def codex_model():
+    try:
+        top = re.split(r"^\[", (HOME / ".codex/config.toml").read_text(), maxsplit=1, flags=re.M)[0]
+        m = re.search(r"""^\s*model\s*=\s*["']([^"']+)["']""", top, re.M)
+        if m:
+            return m[1]
+    except OSError:
+        pass
+    files = sorted((HOME / ".codex/sessions").glob("*/*/*/*.jsonl"), key=lambda p: p.stat().st_mtime, reverse=True)
+    for f in files[:5]:
+        for line in reversed(tail_lines(f)):
+            if '"model"' not in line:
+                continue
+            try:
+                m = (json.loads(line).get("payload") or {}).get("model")
+                if m:
+                    return m
+            except Exception:
+                pass
+    return "-"
+
+
+def claude_model():
+    m = read_json(HOME / ".claude/settings.json").get("model")
+    if m:
+        return m
+    files = sorted((HOME / ".claude/projects").glob("*/*.jsonl"), key=lambda p: p.stat().st_mtime, reverse=True)
+    for f in files[:10]:
+        for line in reversed(tail_lines(f)):
+            if '"model"' not in line:
+                continue
+            try:
+                j = json.loads(line)
+                m = (j.get("message") or {}).get("model") or j.get("model")
+                if m and m != "<synthetic>":
+                    return m
+            except Exception:
+                pass
+    return "-"
+
+
+def agy_model():
+    return read_json(HOME / ".gemini/antigravity-cli/settings.json").get("model") or "-"
+
+
+def opencode_model():
+    m = read_json(CONFIG_HOME / "opencode/opencode.json").get("model")
+    if m:
+        return m
+    db = Path(os.environ.get("OPENCODE_DB") or DATA_HOME / "opencode/opencode.db")
+    if db.is_file():
+        row = query(
+            db,
+            """SELECT json_extract(data, '$.providerID'), json_extract(data, '$.modelID')
+            FROM message WHERE json_extract(data, '$.role') = 'assistant'
+            ORDER BY time_created DESC LIMIT 1""",
+        )
+        if row and row[1]:
+            return f"{row[0]}/{row[1]}" if row[0] else row[1]
+    return "-"
+
+
+def crush_model():
+    crush_dir = Path(os.environ.get("CRUSH_GLOBAL_DATA") or DATA_HOME / "crush")
+    cfg = read_json(crush_dir / "crush.json")
+    large = (cfg.get("models") or {}).get("large") or (((cfg.get("recent_models") or {}).get("large") or [{}])[0])
+    prov, mid = large.get("provider"), large.get("model")
+    if mid:
+        return f"{prov}/{mid}" if prov else mid
+    return "-"
+
+
+def model_for(tool):
+    return {
+        "codex": codex_model,
+        "claude": claude_model,
+        "agy": agy_model,
+        "opencode": opencode_model,
+        "crush": crush_model,
+    }.get(tool, lambda: "-")()
 
 
 def codex_snapshot(f):
@@ -310,16 +475,19 @@ def local(ts, fmt="%m-%d %H:%M"):
     return datetime.fromtimestamp(ts).strftime(fmt)
 
 
-def print_limits(rows, plans):
+def print_limits(rows, plans, models):
     w = max([len(r["name"]) for r in rows] + [5]) + 2
-    print(dim(f"{'TOOL':<8}{'PLAN':<14}{'LIMIT':<{w}}{'USED':<17}RESETS IN"))
+    mw = max([len(models.get(r["tool"], "-")) for r in rows] + [5]) + 2
+    print(dim(f"{'TOOL':<8}{'PLAN':<14}{'MODEL':<{mw}}{'LIMIT':<{w}}{'USED':<17}RESETS IN"))
     for r in rows:
         u = round(r["used"])
         f = min(max(u // 10, 0), 10)
         kind, label = plans.get(r["tool"], ("unknown", "-"))
+        model = models.get(r["tool"], "-")
         line = (
             paint(TOOL_COLOR[r["tool"]] + ";1", f"{r['tool']:<8}")
             + paint(PLAN_LABEL[kind], f"{label:<14}")
+            + (dim(f"{model:<{mw}}") if model == "-" else f"{model:<{mw}}")
             + f"{r['name']:<{w}}"
         )
         line += paint(level(u), "█" * f) + dim("░" * (10 - f)) + paint(level(u), f"{u}%".rjust(5)) + "  "
@@ -329,16 +497,23 @@ def print_limits(rows, plans):
         print(line)
 
 
-def print_usage(rows, days, plans):
-    print(dim(f"{'TOOL':<10}{'PLAN':<14}{'MSGS':>7}{'IN':>8}{'OUT':>8}{'COST':>9}   LAST USED   (last {days}d)"))
+def print_usage(rows, days, plans, models):
+    mw = max([len(models.get(r["tool"], "-")) for r in rows] + [5]) + 2
+    print(
+        dim(
+            f"{'TOOL':<10}{'PLAN':<14}{'MODEL':<{mw}}{'MSGS':>7}{'IN':>8}{'OUT':>8}{'COST':>9}   LAST USED   (last {days}d)"
+        )
+    )
     for r in rows:
         cost = f"${r['cost']:.2f}"
         nums = f"{r['msgs']:>7}{human(r['input']):>8}{human(r['output']):>8}{cost:>9}"
         last = local(r["last"], "%Y-%m-%d") if r["last"] else "-"
         kind, label = plans.get(r["tool"], ("unknown", "-"))
+        model = models.get(r["tool"], "-")
         print(
             paint(TOOL_COLOR[r["tool"]] + ";1", f"{r['tool']:<10}")
             + paint(PLAN_LABEL[kind], f"{label:<14}")
+            + (dim(f"{model:<{mw}}") if model == "-" else f"{model:<{mw}}")
             + (nums if r["msgs"] else dim(nums))
             + "   "
             + dim(last)
@@ -383,10 +558,12 @@ def main():
         if spinner.is_alive():
             spinner.join()
 
-    plans = {t: plan_for(t) for t in ("codex", "claude", "agy", "opencode", "crush")}
-    print_limits(limits, plans)
+    tools = ("codex", "claude", "agy", "opencode", "crush")
+    plans = {t: plan_for(t) for t in tools}
+    models = {t: model_for(t) for t in tools}
+    print_limits(limits, plans, models)
     print()
-    print_usage(usage, days, plans)
+    print_usage(usage, days, plans, models)
     sys.stdout.flush()  # 파이프로 받을 때(2>&1 | less) 에러가 표보다 먼저 나오지 않게 한다.
     for e in ERRORS:
         print(e, file=sys.stderr)
