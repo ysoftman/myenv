@@ -16,9 +16,12 @@ AI 코딩 도구 사용량 조회
 - opencode / crush: 로컬 SQLite 를 읽기 전용으로 집계한다. MSGS 는 assistant 메시지 수다.
   crush 세션의 prompt/completion_tokens 는 누적값이 아니라 마지막 턴 값이라 토큰은 표시하지 않는다.
   crush 비용은 세션 누적값을 updated_at 기준으로 거른다(서브에이전트 비용은 부모 세션에 합산돼 있다).
+- plan: 로컬에 있는 인증/설정에서 유료/무료 힌트를 보여준다. codex JWT(plan type), claude oauthAccount(rate limit tier),
+  opencode 설정 모델(-free 접미사)/auth key 존재 여부를 본다. agy/crush 는 로컬 플랜 정보가 없어 unknown(-) 으로 표시한다.
 """
 
 import argparse
+import base64
 import json
 import os
 import re
@@ -36,6 +39,7 @@ DATA_HOME = Path(os.environ.get("XDG_DATA_HOME") or HOME / ".local/share")
 NOW = time.time()
 COLOR = os.environ.get("CLICOLOR_FORCE", "0") != "0" or (sys.stdout.isatty() and not os.environ.get("NO_COLOR"))
 TOOL_COLOR = {"codex": "38;5;80", "claude": "38;5;209", "agy": "38;5;75", "opencode": "38;5;105", "crush": "38;5;211"}
+PLAN_LABEL = {"paid": "32", "free": "36", "unknown": "2"}
 CLAUDE_LINE = re.compile(r"^Current (?P<name>.+): (?P<used>[\d.]+)% used(?:.* · resets (?P<at>.+) \()?", re.M)
 # "Oct 13 at 2pm", "Jan 2, 2027 at 2:30pm"(올해와 다를 때만 연도), "Oct 13, 2pm"(node 로 실행될 때)
 CLAUDE_AT = re.compile(r"^(?P<md>[A-Z][a-z]+ \d+)(?:, (?P<y>\d{4}))?(?:,| at) (?P<h>\d+)(?::(?P<m>\d+))?(?P<p>[ap]m)$")
@@ -73,6 +77,78 @@ def iso(s):
     # Python 3.9/3.10 fromisoformat 은 소수점 아래 3/6자리만 받아서 6자리로 맞춘다.
     s = re.sub(r"\.(\d+)", lambda m: "." + m[1][:6].ljust(6, "0"), s.replace("Z", "+00:00"))
     return datetime.fromisoformat(s).timestamp()
+
+
+def jwt_payload(token):
+    if not token or token.count(".") != 2:
+        return {}
+    try:
+        return json.loads(base64.urlsafe_b64decode(token.split(".")[1] + "=" * 4))
+    except Exception:
+        return {}
+
+
+def read_json(path):
+    try:
+        return json.loads(Path(path).read_text())
+    except Exception:
+        return {}
+
+
+def codex_plan():
+    d = read_json(HOME / ".codex/auth.json")
+    tok = (d.get("tokens") or {}).get("id_token") or (d.get("tokens") or {}).get("access_token")
+    auth = jwt_payload(tok).get("https://api.openai.com/auth") or {}
+    plan = auth.get("chatgpt_plan_type")
+    if not plan:
+        return "unknown", "-"
+    if plan == "free":
+        return "free", "free"
+    return "paid", plan.replace("_", " ")
+
+
+def claude_plan():
+    d = read_json(HOME / ".claude.json")
+    oa = d.get("oauthAccount") or {}
+    tier = oa.get("userRateLimitTier") or ""
+    if not tier:
+        return "unknown", "-"
+    low = tier.lower()
+    if "free" in low:
+        return "free", "free"
+    label = tier.removeprefix("default_").removeprefix("claude_").replace("_", " ")
+    return "paid", label
+
+
+def agy_plan():
+    # agy 는 로컬 설정에서 플랜 정보를 노출하지 않는다.
+    return "unknown", "-"
+
+
+def opencode_plan():
+    # 로컬 DB/auth 에는 플랜 정보가 없다. 설정된 provider/model 기준으로만 힌트를 준다.
+    cfg = read_json(HOME / ".config/opencode/opencode.json")
+    model = cfg.get("model") or ""
+    has_key = bool((read_json(DATA_HOME / "opencode/auth.json").get("opencode") or {}).get("key"))
+    if "-free" in model:
+        return "free", "free model"
+    if has_key:
+        return "unknown", "api key"
+    return "unknown", "-"
+
+
+def crush_plan():
+    return "unknown", "-"
+
+
+def plan_for(tool):
+    return {
+        "codex": codex_plan,
+        "claude": claude_plan,
+        "agy": agy_plan,
+        "opencode": opencode_plan,
+        "crush": crush_plan,
+    }.get(tool, lambda: ("unknown", "-"))()
 
 
 def codex_snapshot(f):
@@ -234,13 +310,18 @@ def local(ts, fmt="%m-%d %H:%M"):
     return datetime.fromtimestamp(ts).strftime(fmt)
 
 
-def print_limits(rows):
+def print_limits(rows, plans):
     w = max([len(r["name"]) for r in rows] + [5]) + 2
-    print(dim(f"{'TOOL':<8}{'LIMIT':<{w}}{'USED':<17}RESETS IN"))
+    print(dim(f"{'TOOL':<8}{'PLAN':<14}{'LIMIT':<{w}}{'USED':<17}RESETS IN"))
     for r in rows:
         u = round(r["used"])
         f = min(max(u // 10, 0), 10)
-        line = paint(TOOL_COLOR[r["tool"]] + ";1", f"{r['tool']:<8}") + f"{r['name']:<{w}}"
+        kind, label = plans.get(r["tool"], ("unknown", "-"))
+        line = (
+            paint(TOOL_COLOR[r["tool"]] + ";1", f"{r['tool']:<8}")
+            + paint(PLAN_LABEL[kind], f"{label:<14}")
+            + f"{r['name']:<{w}}"
+        )
         line += paint(level(u), "█" * f) + dim("░" * (10 - f)) + paint(level(u), f"{u}%".rjust(5)) + "  "
         line += (f"{dur(r['reset'] - NOW):<7}" + dim(local(r["reset"]))) if r["reset"] else dim("-")
         if r["asof"]:
@@ -248,14 +329,16 @@ def print_limits(rows):
         print(line)
 
 
-def print_usage(rows, days):
-    print(dim(f"{'TOOL':<10}{'MSGS':>7}{'IN':>8}{'OUT':>8}{'COST':>9}   LAST USED   (last {days}d)"))
+def print_usage(rows, days, plans):
+    print(dim(f"{'TOOL':<10}{'PLAN':<14}{'MSGS':>7}{'IN':>8}{'OUT':>8}{'COST':>9}   LAST USED   (last {days}d)"))
     for r in rows:
         cost = f"${r['cost']:.2f}"
         nums = f"{r['msgs']:>7}{human(r['input']):>8}{human(r['output']):>8}{cost:>9}"
         last = local(r["last"], "%Y-%m-%d") if r["last"] else "-"
+        kind, label = plans.get(r["tool"], ("unknown", "-"))
         print(
             paint(TOOL_COLOR[r["tool"]] + ";1", f"{r['tool']:<10}")
+            + paint(PLAN_LABEL[kind], f"{label:<14}")
             + (nums if r["msgs"] else dim(nums))
             + "   "
             + dim(last)
@@ -300,9 +383,10 @@ def main():
         if spinner.is_alive():
             spinner.join()
 
-    print_limits(limits)
+    plans = {t: plan_for(t) for t in ("codex", "claude", "agy", "opencode", "crush")}
+    print_limits(limits, plans)
     print()
-    print_usage(usage, days)
+    print_usage(usage, days, plans)
     sys.stdout.flush()  # 파이프로 받을 때(2>&1 | less) 에러가 표보다 먼저 나오지 않게 한다.
     for e in ERRORS:
         print(e, file=sys.stderr)
