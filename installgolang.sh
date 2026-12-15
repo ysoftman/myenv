@@ -60,7 +60,6 @@ go install github.com/koron/iferr@latest
 go install github.com/qeesung/image2ascii@latest
 go install github.com/josharian/impl@latest
 go install github.com/tmc/json-to-struct@latest
-go install github.com/birdayz/kaf/cmd/kaf@latest
 go install github.com/kakao/kubectl-cilium@latest
 go install github.com/evilmartians/lefthook@latest
 go install loov.dev/lensm@latest
