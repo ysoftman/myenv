@@ -39,6 +39,18 @@ return {
     end
     local ignore_header = toggle_header("--no-ignore", "toggle gitignore [OFF]", "toggle gitignore [ON]")
     local hidden_header = toggle_header("--hidden", "toggle hidden [ON]", "toggle hidden [OFF]")
+    local fd_opts = "--color=never --type f --hidden --follow"
+    local rg_opts = "--color=never --files --hidden --follow"
+    local fd_exclude_git, rg_exclude_git = " --exclude .git", [[ -g "!.git"]]
+    -- .git 제외 옵션은 --no-ignore 로 풀리지 않아 gitignore 토글 때 같이 뺀다
+    local function toggle_ignore_files(_, opts)
+      local no_ignore = not opts.no_ignore
+      opts.__call_opts = vim.tbl_extend("force", opts.__call_opts or {}, {
+        fd_opts = no_ignore and fd_opts or fd_opts .. fd_exclude_git,
+        rg_opts = no_ignore and rg_opts or rg_opts .. rg_exclude_git,
+      })
+      actions.toggle_ignore(_, opts)
+    end
     require("fzf-lua").setup({
       winopts = {
         preview = {
@@ -144,8 +156,8 @@ return {
         -- NOTE: 'find -printf' requires GNU find
         -- cmd            = "find . -type f -printf '%P\n'",
         find_opts = [[-type f -not -path '*/\.git/*' -printf '%P\n']],
-        rg_opts = [[--color=never --files --hidden --follow -g "!.git"]],
-        fd_opts = [[--color=never --type f --hidden --follow --exclude .git]],
+        rg_opts = rg_opts .. rg_exclude_git,
+        fd_opts = fd_opts .. fd_exclude_git,
         -- by default, cwd appears in the header only if {opts} contain a cwd
         -- parameter to a different folder than the current working directory
         -- uncomment if you wish to force display of the cwd as part of the
@@ -160,7 +172,8 @@ return {
           -- inherits from 'actions.files', here we can override
           -- or set bind to 'false' to disable a default action
           -- action to toggle `--no-ignore`, requires fd or rg installed
-          ["ctrl-g"] = { fn = actions.toggle_ignore, header = ignore_header },
+          ["ctrl-g"] = { fn = toggle_ignore_files, header = ignore_header },
+          ["alt-i"] = { fn = toggle_ignore_files, header = ignore_header },
           -- uncomment to override `actions.file_edit_or_qf`
           --   ["enter"]     = actions.file_edit,
           -- custom actions are available too
