@@ -32,7 +32,6 @@ bash ./installuvtool.sh
 bash ./installbun.sh
 bash ./installfzf.sh
 bash ./installgolang.sh
-bash ./installgolangtools.sh
 bash ./installrust.sh
 bash ./installcargo.sh
 bash ./installkubectl.sh
