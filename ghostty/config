@@ -54,9 +54,8 @@ confirm-close-surface = always
 # 창 높이가 셀 높이의 배수가 아니면 남는 픽셀이 하단 여백으로 몰려 마지막 라인이 빈 줄처럼 보인다.
 # 남는 픽셀을 위아래로 분산
 window-padding-balance = true
-# 창 크기 조절 시 셀 단위로 스냅해 남는 픽셀 제거
-# 최대화(Rectangle 등)에도 적용돼 창이 화면보다 작아지고 위아래 틈이 생기므로 끈다
-window-step-resize = false
+# 창 크기 조절 시 셀 단위로 스냅해 남는 픽셀 제거 (직접 드래그할 때만 적용, 최대화/타일링은 미적용)
+window-step-resize = true
 
 # Empty values reset the configuration to the default value
 font-family = "FiraCode Nerd Font"
