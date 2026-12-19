@@ -273,7 +273,14 @@ function set_alias {
     # 현재 zellij layout 저장
     alias zellij_dump='zellij setup --dump-layout default >! ${myenv_path}/zellij/layouts/current.kdl'
 
-    alias mlxserver='mlx_lm.server --port 8080 --model mlx-community/Qwen3.8-27B-4bit'
+    # opencode 는 ollama 에 설치된 모델을 자동 조회하므로 opencode.json 의 ollama 에는 models 를 적지 않는다.
+    # opencode 에서 사용자가 모델을 변경하면 2개 이상이 로딩된 상태가 되고 성능이 떨어질 수 있다.
+    # 그래서 OLLAMA_MAX_LOADED_MODELS=1 로 동시에 1개의 모델만 사용하도록 한다.
+    alias ollamaserve='OLLAMA_MAX_LOADED_MODELS=1 ollama serve'
+    # mlx-local 은 자동 조회가 없어서 opencode.json 에 적은 모델만 보인다.
+    # mlx_lm.server 는 한 번에 모델 하나만 올린다.
+    alias mlxserver='mlx_lm.server --port 8080'
+
     alias aiusage="${myenv_path}/ai_usage.py"
 }
 
