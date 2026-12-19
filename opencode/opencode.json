@@ -62,6 +62,9 @@
 			"models": {
 				"qwen3-coder:latest": {
 					"name": "Qwen3 Coder 30.5B"
+				},
+				"gemma4:26b": {
+					"name": "gemma4:26b"
 				}
 			}
 		}
