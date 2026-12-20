@@ -2,7 +2,7 @@
 # zjstatus command_status 위젯(status_zjstatus.sh)의 opencode 부분. 실행 중인 opencode TUI 프로세스의 cwd 이름을 상태 아이콘과 함께 출력한다. 프로세스가 없으면 출력 없음.
 #   v2 플러그인은 TUI 가 아니라 serve --service 프로세스(cwd 는 홈)에서 돌아, 직전 샘플 이후 TUI 의 초당 CPU 시간이 busy 를 넘으면 working 으로 본다(작업 중 spinner 가 TUI 를 계속 다시 그린다).
 #   작업 중에도 CPU 가 들쭉날쭉해 마지막으로 넘은 뒤 4초까지는 working 유지. 탭마다 도는 zjstatus 가 같은 샘플 파일을 쓰므로 2초가 안 된 샘플이면 그 결과를 재사용한다.
-#   세션마다 "아이콘 프로젝트" 를 출력한다. working: 아이콘이 1초마다 $surface1 과 번갈아 깜박임, idle: 아이콘 색 고정
+#   세션마다 "아이콘 프로젝트" 를 출력한다. working: 아이콘 깜박임(fg=@색 으로 남기면 status_zjstatus.sh 가 출력할 때 $surface1 과 번갈아 바꾼다), idle: 아이콘 색 고정
 # shellcheck disable=SC2016  # $bg0 등은 zjstatus 색 변수라 리터럴로 출력한다.
 busy=0.04 # 초당 CPU 초. 측정: 작업 중 0.09~0.26, 대기 0.00~0.02 (가끔 0.06~0.09)
 cache=/tmp/opencode-zjstatus.cpu
@@ -48,12 +48,11 @@ states=$({
         close(tmp)
         system("mv -f \"" tmp "\" \"" f "\"")
     }' | sort)
-colors=('$teal' '$surface1')
 out=''
 while read -r proj s; do
     [[ -n $proj ]] || continue
     c='$teal'
-    [[ $s == working ]] && c=${colors[$(date +%s) % 2]}
+    [[ $s == working ]] && c='@teal'
     out+='#[bg=$bg0,fg='"$c"']󰅩 #[bg=$bg0,fg=$text]'"$proj  "
 done <<<"$states"
 printf '%s' "$out"

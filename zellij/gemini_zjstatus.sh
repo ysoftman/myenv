@@ -3,7 +3,7 @@
 #   hook 을 설치하지 않으므로 직전 샘플 이후 초당 CPU 시간이 busy 를 넘으면 working 으로 본다(작업 중 spinner 가 TUI 를 계속 다시 그린다).
 #   gemini 는 node 자식 프로세스를 하나 더 띄워 cwd 별로 CPU 를 합친다. 마지막으로 넘은 뒤 4초까지는 working 유지.
 #   탭마다 도는 zjstatus 가 같은 샘플 파일을 쓰므로 2초가 안 된 샘플이면 그 결과를 재사용한다.
-#   세션마다 "아이콘 프로젝트" 를 출력한다. working: 아이콘이 1초마다 $surface1 과 번갈아 깜박임, idle: 아이콘 색 고정
+#   세션마다 "아이콘 프로젝트" 를 출력한다. working: 아이콘 깜박임(fg=@색 으로 남기면 status_zjstatus.sh 가 출력할 때 $surface1 과 번갈아 바꾼다), idle: 아이콘 색 고정
 # shellcheck disable=SC2016  # $bg0 등은 zjstatus 색 변수라 리터럴로 출력한다.
 busy=0.04 # 초당 CPU 초. 작업 중 값은 측정 못 함(로그인 불가), 다른 TUI 와 같은 값을 쓴다.
 cache=/tmp/gemini-zjstatus.cpu
@@ -49,12 +49,11 @@ states=$({
         close(tmp)
         system("mv -f \"" tmp "\" \"" f "\"")
     }' | sort)
-colors=('$blue' '$surface1')
 out=''
 while read -r proj s; do
     [[ -n $proj ]] || continue
     c='$blue'
-    [[ $s == working ]] && c=${colors[$(date +%s) % 2]}
+    [[ $s == working ]] && c='@blue'
     out+='#[bg=$bg0,fg='"$c"']󰫢 #[bg=$bg0,fg=$text]'"$proj  "
 done <<<"$states"
 printf '%s' "$out"

@@ -90,7 +90,7 @@ layout {
 
             // status_zjstatus.sh: AI 세션(claude/codex/gemini/agy/crush/opencode)과 cpu/mem/disk/user 를 색 태그와 함께 출력한다.
             // zjstatus 는 탭마다 따로 돌고 결과가 돌아올 때까지 매 render 마다 명령을 다시 띄운다(in-flight 가드 없음).
-            // 위젯을 나누면 탭 수 × 위젯 수만큼 프로세스가 떠 탭 전환 때 보안 에이전트 CPU 가 폭주하므로, 하나로 합치고 스크립트가 초당 한 번만 실제로 계산한다.
+            // 위젯을 나누면 탭 수 × 위젯 수만큼 프로세스가 떠 탭 전환 때 보안 에이전트 CPU 가 폭주하므로, 하나로 합치고 스크립트가 3초에 한 번 백그라운드에서 하나만 계산한다(호출은 캐시만 출력).
             // interval 최소 단위가 1초라 working 아이콘은 1초마다 깜박인다. 깜박임 때문에 interval 1 로 둔다.
             // myenv_path 는 .zshrc 에서 export 되어 zellij server 환경으로 전달된다.
             // dynamic 모드에서 command_status_format 에 적힌 #[..] 색 태그를 전부 버리고, stdout 안에 들어 있는 #[..] 태그만 적용
