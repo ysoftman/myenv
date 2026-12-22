@@ -51,7 +51,7 @@ fi
 
 # iris 자동완성 사용하기
 # 첫 실행 때 exec iris 로 .zshrc 를 처음부터 다시 읽으므로, 두 번 로딩되지 않게 multiplexer 블록 바로 다음에 둔다.
-# ctrl-r, tab 키를 사용하기 때문에 fzf-history-widget(ctrl-r), zsh completions(tag) 등이 가려진다.
+# iris 기본 키(tab, up, ctrl-r 등)는 zsh/fzf 키를 가리므로, ~/.config/iris/config.toml 에서 f7~f12 로 옮겨 추천 표시용으로만 쓴다.
 if command -v iris >/dev/null 2>&1; then
     eval "$(iris init zsh)"
     # 위젯(alt-t, ctrl-g ctrl-b 등)에서 띄운 fzf 는 셸과 같은 프로세스 그룹이라 iris 가 프롬프트 입력으로 보고 fzf 입력 중에도 메뉴를 띄운다.
