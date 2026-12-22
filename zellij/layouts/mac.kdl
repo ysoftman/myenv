@@ -64,7 +64,7 @@ layout {
             mode_tab           "#[bg=$teal,fg=$crust] TAB#[bg=$bg0,fg=$teal]"
             mode_scroll        "#[bg=$flamingo,fg=$crust] SCROLL#[bg=$bg0,fg=$flamingo]"
             mode_enter_search  "#[bg=$flamingo,fg=$crust] ENT-SEARCH#[bg=$surfaco,fg=$flamingo]"
-            mode_search        "#[bg=$flamingo,fg=$crust] SEARCHARCH#[bg=$surfac0,fg=$flamingo]"
+            mode_search        "#[bg=$flamingo,fg=$crust] SEARCH#[bg=$surfac0,fg=$flamingo]"
             mode_resize        "#[bg=$yellow,fg=$crust] RESIZE#[bg=$surfac0,fg=$yellow]"
             mode_rename_tab    "#[bg=$yellow,fg=$crust] RENAME-TAB#[bg=$bg0,fg=$yellow]"
             mode_rename_pane   "#[bg=$yellow,fg=$crust] RENAME-PANE#[bg=$bg0,fg=$yellow]"
