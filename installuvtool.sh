@@ -6,4 +6,5 @@ uv tool install graphifyy
 uv tool install harlequin
 uv tool install huggingface-hub
 uv tool install litellm
+uv tool install mflux
 uv tool install mlx-lm
