@@ -96,9 +96,10 @@ extend-cd = false
 
 [keybindings]
 # fzf widget, zsh autosuggestions, prezto completion 등 기존 기능 덮어쓰지 않기 위해 단축키를 다르게함
-toggle-mode = "f7"
-toggle-menu = "f8"
-select = "f9"
-navigate-up = "f10"
-navigate-down = "f11"
-navigate-right = "f12"
+# f1~f12 키는 iris 가 지원하지 않아 설정해도 오류 없이 무시된다.
+toggle-mode = "ctrl+j/k ↓↑" # 안내메시지 표시를 위해 설정
+toggle-menu = "none"
+select = "ctrl+o"
+navigate-up = "ctrl+k"
+navigate-down = "ctrl+j"
+navigate-right = "none"
