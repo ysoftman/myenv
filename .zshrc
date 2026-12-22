@@ -49,6 +49,24 @@ if [ -z $multiplexer_already_started ]; then
     fi
 fi
 
+# iris 자동완성 사용하기
+# 첫 실행 때 exec iris 로 .zshrc 를 처음부터 다시 읽으므로, 두 번 로딩되지 않게 multiplexer 블록 바로 다음에 둔다.
+# ctrl-r, tab 키를 사용하기 때문에 fzf-history-widget(ctrl-r), zsh completions(tag) 등이 가려진다.
+if command -v iris >/dev/null 2>&1; then
+    eval "$(iris init zsh)"
+    # 위젯(alt-t, ctrl-g ctrl-b 등)에서 띄운 fzf 는 셸과 같은 프로세스 그룹이라 iris 가 프롬프트 입력으로 보고 fzf 입력 중에도 메뉴를 띄운다.
+    # fzf 실행 동안 iris 가 기준으로 삼는 셸 프로세스 그룹을 다른 값(1)으로 알려 실행 중으로 보게 하고, 끝나면 되돌린다. (--height 레이아웃 유지)
+    if [ -n "$IRIS_FD" ]; then
+        fzf() {
+            print -u $IRIS_FD -N -r -- "IRIS_SHELL:zsh:1" 2>/dev/null
+            command fzf "$@"
+            local ret=$?
+            print -u $IRIS_FD -N -r -- "IRIS_SHELL:zsh:$$" 2>/dev/null
+            return $ret
+        }
+    fi
+fi
+
 # zsh main 키맵을 emacs 로 고정한다.
 #
 # zsh 의 자동 키맵 결정 규칙 (셸 시작 시 단 1회):
@@ -151,12 +169,6 @@ bindkey '^R' fzf-history-widget
 if [ -d "${HOME}/.deno" ]; then
     export DENO_INSTALL="${HOME}/.deno"
     export PATH="$DENO_INSTALL/bin:$PATH"
-fi
-
-# iris 자동완성 사용하기
-# ctrl-r, tab 키를 사용하기 때문에 fzf-history-widget(ctrl-r), zsh completions(tag) 등이 가려진다.
-if command -v iris >/dev/null 2>&1; then
-    eval "$(iris init zsh)"
 fi
 
 # bun completions
