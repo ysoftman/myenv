@@ -153,6 +153,11 @@ if [ -d "${HOME}/.deno" ]; then
     export PATH="$DENO_INSTALL/bin:$PATH"
 fi
 
+# iris 자동완성 사용하기
+# ctrl-r, tab 키를 사용하기 때문에 fzf-history-widget(ctrl-r), zsh completions(tag) 등이 가려진다.
+if command -v iris >/dev/null 2>&1; then
+    eval "$(iris init zsh)"
+fi
 
 # bun completions
 [ -s "/Users/ysoftman/.bun/_bun" ] && source "/Users/ysoftman/.bun/_bun"
