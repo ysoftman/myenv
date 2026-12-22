@@ -20,7 +20,7 @@ mode = "last"
 debug = false
 
 # expand aliases on space and in the suggestion menu
-expand-alias = true
+expand-alias = false
 
 # automatically execute command after accepting suggestion
 auto-execute = false
