@@ -2,8 +2,8 @@ return {
   -- cursor color effect
   -- https://github.com/sphamba/smear-cursor.nvim
   "sphamba/smear-cursor.nvim",
-  -- neovide 사용시 겹쳐서 비활성화
-  enabled = false,
+  -- 참고로 neovide cursor, ghossty shader 와 같이 사용시 버벅 거릴 수 있음
+  enabled = true,
 
   opts = {
     -- Smear cursor when switching buffers or windows.
@@ -32,5 +32,24 @@ return {
     -- 빨리 입력하면 가끔 흔적이 생기긴 해도 안하는것 보단 낫다.
     hide_target_hack = true,
     never_draw_over_target = true,
+
+    -- 🔥 FIRE HAZARD 🔥
+    -- cursor_color = "#ff4000",
+    -- particles_enabled = true,
+    -- stiffness = 0.5,
+    -- trailing_stiffness = 0.2,
+    -- trailing_exponent = 5,
+    -- damping = 0.6,
+    -- gradient_exponent = 0,
+    -- gamma = 1,
+    -- particle_spread = 1,
+    -- particles_per_second = 500,
+    -- particles_per_length = 50,
+    -- particle_max_lifetime = 800,
+    -- particle_max_initial_velocity = 20,
+    -- particle_velocity_from_cursor = 0.5,
+    -- particle_damping = 0.15,
+    -- particle_gravity = -50,
+    -- min_distance_emit_particles = 0,
   },
 }
