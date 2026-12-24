@@ -64,6 +64,26 @@ if command -v iris >/dev/null 2>&1; then
             print -u $IRIS_FD -N -r -- "IRIS_SHELL:zsh:$$" 2>/dev/null
             return $ret
         }
+        # tab 완성 목록도 iris 메뉴와 같은 자리에 그려지므로, 완성 전에 메뉴를 지우고(20ms 대기) 끝날 때까지 그리지 않게 한다.
+        # 버퍼가 그대로면 목록이 떠 있는 상태라 줄 내용만 맞춰 두고, 바뀌었으면 iris 메뉴를 다시 띄운다.
+        zmodload zsh/zselect
+        iris-expand-or-complete() {
+            local before=$BUFFER
+            print -u $IRIS_FD -N -r -- "IRIS_CMD_START" "IRIS_SHELL:zsh:1" 2>/dev/null
+            zselect -t 2
+            {
+                zle expand-or-complete
+            } always {
+                if [[ "$BUFFER" == "$before" ]]; then
+                    _iris_send_lbuffer
+                else
+                    print -u $IRIS_FD -N -r -- "IRIS_CMD_START" 2>/dev/null
+                fi
+                print -u $IRIS_FD -N -r -- "IRIS_SHELL:zsh:$$" 2>/dev/null
+            }
+        }
+        zle -N iris-expand-or-complete
+        fzf_default_completion=iris-expand-or-complete
     fi
 fi
 
