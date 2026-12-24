@@ -13,8 +13,10 @@ shell = ""
 shell-login = false
 
 # startup mode: "last", "spec", "history"
-# "last" = remember last mode used
-mode = "last"
+# "spec" = 명령어, 하위 명령, 옵션, 경로, alias 추천 (사용 이력은 순서에만 반영)
+# "history" = ~/.zsh_history 의 과거 명령 추천 (spec-in-history = true 면 spec 추천도 함께 표시)
+# "last" = toggle-mode 키로 마지막에 바꾼 모드 사용 (~/.local/share/iris/state.toml 에 저장, 없으면 spec)
+mode = "history"
 
 # enable debug logging
 debug = false
