@@ -49,6 +49,20 @@ if [ -z $multiplexer_already_started ]; then
     fi
 fi
 
+# pty: 소프트웨어가 흉내 낸 가상 터미널. zellij 패널, iris, atuin pty-proxy 는 각자 새 pty 를 만들고 그 안에 셸을 띄우므로 tty 번호가 달라진다.
+# iris(추천 메뉴 표시)와 atuin pty-proxy(명령 출력 저장)는 현재 tty 가 자기가 만든 것이 아니면 아직 실행 전으로 보고 exec 로 자신을 띄운다.
+# 둘을 그냥 같이 쓰면 상대가 만든 새 tty 를 보고 서로를 끝없이 다시 띄운다. (순서를 바꿔도 같다)
+# 그래서 다음 순서로 한 번씩만 띄운다.
+#   zellij 패널 tty -> atuin pty-proxy -> 새 tty -> iris -> 새 tty -> zsh
+# $TTY 가 $IRIS_TTY 와 같으면 iris 안쪽 셸이므로, 이미 proxy 안(1)이거나 proxy 없음(-1)으로 알려 아래쪽 atuin init 이 proxy 를 다시 띄우지 않게 한다.
+if command -v atuin >/dev/null 2>&1; then
+    if [[ -n $IRIS_TTY && $TTY == $IRIS_TTY ]]; then
+        __atuin_pty_proxy_owns_tty=${${ATUIN_PTY_PROXY_ACTIVE:+1}:--1}
+    elif [[ $(atuin config get pty_proxy.enabled 2>/dev/null) == true ]]; then
+        eval "$(atuin pty-proxy init zsh)"
+    fi
+fi
+
 # iris 자동완성 사용하기
 # 첫 실행 때 exec iris 로 .zshrc 를 처음부터 다시 읽으므로, 두 번 로딩되지 않게 multiplexer 블록 바로 다음에 둔다.
 # iris 기본 키(tab, up, ctrl-r 등)는 zsh/fzf 키를 가리므로, ~/.config/iris/config.toml 에서 선택(ctrl-o), 위아래 이동(ctrl-k/ctrl-j)만 쓰고 나머지는 끈다. (iris 는 f1~f12 를 지원하지 않는다)
@@ -60,6 +74,19 @@ if command -v iris >/dev/null 2>&1; then
         fzf() {
             print -u $IRIS_FD -N -r -- "IRIS_SHELL:zsh:1" 2>/dev/null
             command fzf "$@"
+            local ret=$?
+            print -u $IRIS_FD -N -r -- "IRIS_SHELL:zsh:$$" 2>/dev/null
+            return $ret
+        }
+        # atuin 검색 화면도 같은 이유로 iris 가 커서 위치 응답(ESC[6n 의 답)을 가로채 "cursor position could not be read" 오류로 닫힌다.
+        # 화면을 띄우는 호출(search -i, threads)만 감싸고, 히스토리 기록 등 나머지는 그대로 실행한다.
+        atuin() {
+            if [[ $1 != threads && ( $1 != search || ${@[-1]} != -i ) ]]; then
+                command atuin "$@"
+                return
+            fi
+            print -u $IRIS_FD -N -r -- "IRIS_SHELL:zsh:1" 2>/dev/null
+            command atuin "$@"
             local ret=$?
             print -u $IRIS_FD -N -r -- "IRIS_SHELL:zsh:$$" 2>/dev/null
             return $ret
@@ -113,6 +140,7 @@ bindkey -e
 ### End of Zplugin's installer chunk
 
 [ -f ~/.fzf.zsh ] && source ~/.fzf.zsh
+eval "$(atuin init zsh)"
 
 # fzf 등의 화면이 계속 갱신되어 사라지는 문제가 있어 사용하지 않음
 # 1초마다 프롬프트 리셋하여, 프롬프트내의 현재시간을 업데이트한다.
@@ -168,3 +196,4 @@ export PATH="$HOME/.local/bin:$PATH"
 
 # Added by Kiri: its docker and kiri commands (kiri setup --uninstall removes this)
 case ":$PATH:" in *":$HOME/.kiri/bin:"*) ;; *) export PATH="$PATH:$HOME/.kiri/bin" ;; esac
+
