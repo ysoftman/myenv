@@ -98,6 +98,7 @@ mkdir -p ${XDG_CONFIG_HOME}
 [ -h ${HOME}/.codex/AGENTS.md ] && unlink ${HOME}/.codex/AGENTS.md
 [ -h ${HOME}/.codex/skills ] && unlink ${HOME}/.codex/skills
 [ -h ${HOME}/.omo/omo.jsonc ] && unlink ${HOME}/.omo/omo.jsonc
+[ -h ${HOME}/.atuin/config.toml ] && unlink ${HOME}/.atuin/config.toml
 [ -h ${XDG_CONFIG_HOME}/crush/crushrc ] && unlink ${XDG_CONFIG_HOME}/crush/crushrc
 [ -h ${XDG_CONFIG_HOME}/opencode/opencode.json ] && unlink ${XDG_CONFIG_HOME}/opencode/opencode.json
 [ -h ${XDG_CONFIG_HOME}/opencode/tui.json ] && unlink ${XDG_CONFIG_HOME}/opencode/tui.json
@@ -141,6 +142,7 @@ mkdir -p ${XDG_CONFIG_HOME}
 [ -f ${HOME}/.codex/AGENTS.md ] && mv -fv ${HOME}/.codex/AGENTS.md ${HOME}/.codex/AGENTS.md.bak
 [ -d ${HOME}/.codex/skills ] && mv -fv ${HOME}/.codex/skills ${HOME}/.codex/skills.bak
 [ -f ${HOME}/.omo/omo.jsonc ] && mv -fv ${HOME}/.omo/omo.jsonc ${HOME}/.omo/omo.jsonc.bak
+[ -f ${HOME}/.atuin/config.toml ] && mv -fv ${HOME}/.atuin/config.toml ${HOME}/.atuin/config.toml.bak
 [ -f ${XDG_CONFIG_HOME}/crush/crushrc ] && mv -fv ${XDG_CONFIG_HOME}/crush/crushrc ${XDG_CONFIG_HOME}/crush/crushrc.bak
 [ -f ${XDG_CONFIG_HOME}/opencode/opencode.json ] && mv -fv ${XDG_CONFIG_HOME}/opencode/opencode.json ${XDG_CONFIG_HOME}/opencode/opencode.json.bak
 [ -f ${XDG_CONFIG_HOME}/opencode/tui.json ] && mv -fv ${XDG_CONFIG_HOME}/opencode/tui.json ${XDG_CONFIG_HOME}/opencode/tui.json.bak
@@ -184,6 +186,7 @@ ln -sfv ${PWD}/.claude/statusline-command.sh ${HOME}/.claude/statusline-command.
 mkdir -p ${HOME}/.codex
 ln -sfv ${PWD}/.codex/AGENTS.md ${HOME}/.codex/AGENTS.md
 mkdir -p ${HOME}/.omo && ln -sfv ${PWD}/opencode/omo.jsonc ${HOME}/.omo/omo.jsonc
+mkdir -p ${HOME}/.atuin && ln -sfv ${PWD}/atuin/config.toml ${HOME}/.atuin/config.toml
 [ -d ${XDG_CONFIG_HOME} ] && mkdir -p ${XDG_CONFIG_HOME}/crush && ln -sfv ${PWD}/crush/crushrc ${XDG_CONFIG_HOME}/crush/crushrc
 [ -d ${XDG_CONFIG_HOME} ] && mkdir -p ${XDG_CONFIG_HOME}/opencode && ln -sfv ${PWD}/opencode/opencode.json ${XDG_CONFIG_HOME}/opencode/opencode.json
 [ -d ${XDG_CONFIG_HOME} ] && ln -sfv ${PWD}/opencode/tui.json ${XDG_CONFIG_HOME}/opencode/tui.json
