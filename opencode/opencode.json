@@ -14,6 +14,11 @@
 				"url": "https://mcp.atlassian.com/v1/mcp",
 				"disabled": false
 			}
+		},
+		"atuin": {
+			"type": "local",
+			"command": ["/opt/homebrew/bin/atuin", "mcp"],
+			"enabled": true
 		}
 	},
 	"providers": {
