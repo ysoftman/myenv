@@ -80,17 +80,19 @@ if command -v iris >/dev/null 2>&1; then
         }
         # atuin 검색 화면도 같은 이유로 iris 가 커서 위치 응답(ESC[6n 의 답)을 가로채 "cursor position could not be read" 오류로 닫힌다.
         # 화면을 띄우는 호출(search -i, threads)만 감싸고, 히스토리 기록 등 나머지는 그대로 실행한다.
-        atuin() {
-            if [[ $1 != threads && ( $1 != search || ${@[-1]} != -i ) ]]; then
+        if command -v atuin >/dev/null 2>&1; then
+            atuin() {
+                if [[ $1 != threads && ( $1 != search || ${@[-1]} != -i ) ]]; then
+                    command atuin "$@"
+                    return
+                fi
+                print -u $IRIS_FD -N -r -- "IRIS_SHELL:zsh:1" 2>/dev/null
                 command atuin "$@"
-                return
-            fi
-            print -u $IRIS_FD -N -r -- "IRIS_SHELL:zsh:1" 2>/dev/null
-            command atuin "$@"
-            local ret=$?
-            print -u $IRIS_FD -N -r -- "IRIS_SHELL:zsh:$$" 2>/dev/null
-            return $ret
-        }
+                local ret=$?
+                print -u $IRIS_FD -N -r -- "IRIS_SHELL:zsh:$$" 2>/dev/null
+                return $ret
+            }
+        fi
         # tab 완성 목록도 iris 메뉴와 같은 자리에 그려지므로, 완성 전에 메뉴를 지우고(20ms 대기) 끝날 때까지 그리지 않게 한다.
         # 버퍼가 그대로면 목록이 떠 있는 상태라 줄 내용만 맞춰 두고, 바뀌었으면 iris 메뉴를 다시 띄운다.
         zmodload zsh/zselect
@@ -153,7 +155,7 @@ bindkey -e
 ### End of Zplugin's installer chunk
 
 [ -f ~/.fzf.zsh ] && source ~/.fzf.zsh
-eval "$(atuin init zsh)"
+command -v atuin >/dev/null 2>&1 && eval "$(atuin init zsh)"
 
 # fzf 등의 화면이 계속 갱신되어 사라지는 문제가 있어 사용하지 않음
 # 1초마다 프롬프트 리셋하여, 프롬프트내의 현재시간을 업데이트한다.
