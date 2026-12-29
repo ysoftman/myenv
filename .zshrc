@@ -111,6 +111,19 @@ if command -v iris >/dev/null 2>&1; then
         }
         zle -N iris-expand-or-complete
         fzf_default_completion=iris-expand-or-complete
+        # atuin pty-proxy 는 안에서 실행 중인 프로세스 이름을 터미널 제목으로 내보내는데, 그 프로세스가 항상 iris 라 zellij 제목이 iris 로 고정된다.
+        # 그래서 iris 안쪽 셸이 제목을 직접 내보낸다. (프롬프트: 현재 디렉터리 이름, 명령 실행 중: 명령 이름)
+        # 명령 앞의 변수 지정(FOO=bar cmd)은 값이 제목에 노출되지 않게 뺀다.
+        _title_precmd() { print -Pn '\e]0;%1~\a' }
+        _title_preexec() {
+            local -a words=(${(z)1})
+            words=(${words:#*=*})
+            print -rn -- $'\e]0;'"${${words[1]:t}:-zsh}"$'\a'
+        }
+        add-zsh-hook precmd _title_precmd
+        add-zsh-hook preexec _title_preexec
+        # 첫 프롬프트가 뜰 때까지(약 3초) iris 로 보이지 않게, 나머지 로딩 전에 한 번 먼저 내보낸다.
+        _title_precmd
     fi
 fi
 
