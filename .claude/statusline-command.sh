@@ -181,7 +181,8 @@ else
     cost_fmt=$(printf '%.4f' "$cost_usd")
 fi
 
-token_info="${C_INDIGO}context[${BAR_COLOR}${BAR_FILLED}${RST}${BAR_EMPTY}${C_INDIGO}] ${BAR_COLOR}${used_pct}%${RST}${C_INDIGO}/${context_fmt}${RST} ${C_PINK}tokens[in:${total_in_fmt}/out:${total_out_fmt}]${RST}"
+context_info="${C_INDIGO}context[${BAR_COLOR}${BAR_FILLED}${RST}${BAR_EMPTY}${C_INDIGO}] ${BAR_COLOR}${used_pct}%${RST}${C_INDIGO}/${context_fmt}${RST}"
+tokens_info="${C_PINK}tokens[in:${total_in_fmt}/out:${total_out_fmt}]${RST}"
 cache_info="${C_GREEN}cache[R:${cache_r_fmt}/W:${cache_w_fmt}]${RST}"
 
 # model + effort + thinking
@@ -203,13 +204,6 @@ if [ "$thinking_enabled" = "true" ]; then
     model_group="${model_group} ${C_CYAN}✦think${RST}"
 fi
 
-# Line 2: diff, session, cost, rate limits
-line2=""
-if [ "$lines_added" -gt 0 ] || [ "$lines_removed" -gt 0 ]; then
-    line2="${C_BLUE}+${lines_added}/-${lines_removed}${RST} "
-fi
-line2="${line2}${C_ORANGE}${session_time}${RST}"
-
 printf -v now_epoch '%(%s)T' -1
 
 fmt_rl_segment() {
@@ -229,21 +223,36 @@ fmt_rl_segment() {
     echo "${C_INDIGO}${label}[${BAR_COLOR}${BAR_FILLED}${RST}${BAR_EMPTY}${C_INDIGO}] ${BAR_COLOR}${pct}%${RST}${C_INDIGO}${rem}${RST}"
 }
 
-if [ -n "$rl_5h_pct" ]; then
-    seg=$(fmt_rl_segment "5h" "$rl_5h_pct" "$rl_5h_reset" "hm")
-    line2="${line2}  ${seg}"
+# 세그먼트 목록 (출력 순서)
+segs=("$username" "$display_path")
+[ -n "$git_info" ] && segs+=("$git_info")
+segs+=("$model_group" "$context_info" "$tokens_info" "$cache_info")
+if [ "$lines_added" -gt 0 ] || [ "$lines_removed" -gt 0 ]; then
+    segs+=("${C_BLUE}+${lines_added}/-${lines_removed}${RST}")
 fi
-if [ -n "$rl_7d_pct" ]; then
-    seg=$(fmt_rl_segment "7d" "$rl_7d_pct" "$rl_7d_reset" "dh")
-    line2="${line2} ${seg}"
-fi
-line2="${line2}  ${C_YELLOW}\$${cost_fmt}${RST}"
+segs+=("${C_ORANGE}${session_time}${RST}")
+[ -n "$rl_5h_pct" ] && segs+=("$(fmt_rl_segment "5h" "$rl_5h_pct" "$rl_5h_reset" "hm")")
+[ -n "$rl_7d_pct" ] && segs+=("$(fmt_rl_segment "7d" "$rl_7d_pct" "$rl_7d_reset" "dh")")
+segs+=("${C_YELLOW}\$${cost_fmt}${RST}")
 
-# 출력 (공백 구분은 여기서 일괄 처리)
-line1=("$username" "$display_path")
-[ -n "$git_info" ] && line1+=("$git_info")
-line1+=("$model_group" "$token_info" "$cache_info")
-printf '%s' "${line1[*]}"
-if [ -n "$line2" ]; then
-    printf '\n%s' "$line2"
-fi
+# 한 줄로 잇다가 터미널 폭(COLUMNS)을 넘는 세그먼트부터 다음 줄로 넘김
+# (-4: 줄 끝이 … 로 잘리지 않게 하는 여유, COLUMNS 가 없으면 한 줄로 출력)
+shopt -s extglob
+max_width=$((${COLUMNS:-0} - 4))
+out=""
+line_w=0
+for seg in "${segs[@]}"; do
+    plain="${seg//$'\033['*([0-9;])m/}"
+    seg_w=${#plain}
+    if [ -z "$out" ]; then
+        out="$seg"
+        line_w=$seg_w
+    elif [ "$max_width" -gt 0 ] && [ $((line_w + 1 + seg_w)) -gt "$max_width" ]; then
+        out+=$'\n'"$seg"
+        line_w=$seg_w
+    else
+        out+=" $seg"
+        line_w=$((line_w + 1 + seg_w))
+    fi
+done
+printf '%s' "$out"
