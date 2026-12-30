@@ -22,7 +22,7 @@ os_name=$(uname -o | tr '[:upper:]' '[:lower:]')
 # export: exec 되는 zellij server 가 상속해 zjstatus 명령(mac.kdl)에서 참조한다.
 export myenv_path="$HOME/workspace/myenv"
 
-if [ -z $multiplexer_already_started ]; then
+if [ -z $multiplexer_already_started ] && [ -z $multiplexer_asked ]; then
     # 터미널 시작시 바로 tmux 전환하면 signal 6(abort) 되는 환경도 있어 물어본다.
     # t=tmux, z=zellij, n=실행 안 함. 빈 입력은 default(tmux).
     echo "start multiplexer? (t=tmux / z=zellij / h=herdr / n=no, default:zellij)"
@@ -47,6 +47,8 @@ if [ -z $multiplexer_already_started ]; then
             # cmd=(zellij --layout $myenv_path/zellij/layouts/mac.kdl); exec ${cmd[@]}
         fi
     fi
+    # 아래 atuin pty-proxy, iris 가 exec 로 .zshrc 를 처음부터 다시 읽을 때 또 묻지 않게 한다.
+    export multiplexer_asked=1
 fi
 
 # pty: 소프트웨어가 흉내 낸 가상 터미널. zellij 패널, iris, atuin pty-proxy 는 각자 새 pty 를 만들고 그 안에 셸을 띄우므로 tty 번호가 달라진다.
